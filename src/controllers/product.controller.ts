@@ -25,12 +25,19 @@ export class ProductController {
         sortBy,
       });
 
-      return NextResponse.json({
-        success: true,
-        products: result.data,
-        data: result.data,
-        pagination: result.pagination,
-      });
+      return NextResponse.json(
+        {
+          success: true,
+          products: result.data,
+          data: result.data,
+          pagination: result.pagination,
+        },
+        {
+          headers: {
+            'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+          },
+        }
+      );
     } catch (error: any) {
       return NextResponse.json({ success: false, error: error.message }, { status: 400 });
     }

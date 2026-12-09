@@ -46,13 +46,6 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${cormorant.variable} ${manrope.variable} h-full antialiased selection:bg-[#C5A059] selection:text-white`}
     >
-      <head>
-        <link rel="icon" href="/favicon.png?v=3" type="image/png" sizes="any" />
-        <link rel="icon" href="/icon.png?v=3" type="image/png" />
-        <link rel="icon" href="/favicon.ico?v=3" />
-        <link rel="apple-touch-icon" href="/apple-icon.png?v=3" />
-        <link rel="shortcut icon" href="/favicon.png?v=3" />
-      </head>
       <body className="min-h-full flex flex-col bg-[#FAF7F2] text-[#1F1610] font-sans" suppressHydrationWarning>
         <QueryProvider>
           <AuthProvider>

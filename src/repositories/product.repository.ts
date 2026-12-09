@@ -197,11 +197,24 @@ export class ProductRepository {
   }
 
   async update(id: string, data: UpdateProductInput) {
-    const { images, categoryId, collectionId, collectionIds, ...fields } = data;
+    const { images, initialStock, categoryId, collectionId, collectionIds, ...fields } = data;
 
     const updateData: Prisma.ProductUpdateInput = {
       ...fields,
       ...(categoryId && { category: { connect: { id: categoryId } } }),
+      ...(initialStock !== undefined && {
+        inventory: {
+          upsert: {
+            create: {
+              stockQuantity: initialStock,
+              reservedStock: 0,
+            },
+            update: {
+              stockQuantity: initialStock,
+            },
+          },
+        },
+      }),
     };
 
     if (collectionIds !== undefined || collectionId !== undefined) {

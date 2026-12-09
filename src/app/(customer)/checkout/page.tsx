@@ -167,8 +167,7 @@ export default function CheckoutPage() {
   const [postalCode, setPostalCode] = useState('');
   const [deliveryNotes, setDeliveryNotes] = useState('');
 
-  // Default to RAZORPAY online payment
-  const [paymentMethod, setPaymentMethod] = useState<'RAZORPAY' | 'WHATSAPP'>('RAZORPAY');
+  // Razorpay online payment is the sole checkout method
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -287,118 +286,98 @@ export default function CheckoutPage() {
         throw new Error(data.error || 'Failed to place order. Please try again.');
       }
 
-      // 2. If Razorpay payment is selected -> Launch Razorpay Popup
-      if (paymentMethod === 'RAZORPAY') {
-        if (!data.razorpayOrderId) {
-          setIsSubmitting(false);
-          setErrorMessage(
-            data.razorpayError ||
-            'Razorpay payment could not be initialized. Please check your Razorpay environment variables (NEXT_PUBLIC_RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET).'
-          );
-          return;
-        }
-
-        const isLoaded = await loadRazorpayScript();
-        const RazorpayWindow = (window as any).Razorpay;
-
-        if (!isLoaded || !RazorpayWindow) {
-          setIsSubmitting(false);
-          setErrorMessage('Unable to load Razorpay payment SDK. Please verify your network and try again.');
-          return;
-        }
-
-        const keyId = data.razorpayKeyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_TltSSJaQwEeCME';
-
-        const options = {
-          key: keyId,
-          amount: Math.round(data.totalAmount * 100),
-          currency: 'INR',
-          name: 'THALF Chocolates',
-          description: `Order #${data.orderNumber}`,
-          order_id: data.razorpayOrderId,
-          prefill: {
-            name: customerName,
-            email: customerEmail || undefined,
-            contact: phone,
-          },
-          theme: {
-            color: '#1A0C08',
-          },
-          handler: async function (paymentResponse: any) {
-            try {
-              const verifyRes = await fetch('/api/v1/payments/verify', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  orderId: data.orderId,
-                  razorpay_order_id: paymentResponse.razorpay_order_id,
-                  razorpay_payment_id: paymentResponse.razorpay_payment_id,
-                  razorpay_signature: paymentResponse.razorpay_signature,
-                }),
-              });
-
-              const verifyData = await verifyRes.json();
-
-              if (verifyData.success) {
-                clearCart();
-                setConfirmation({
-                  orderId: data.orderId,
-                  orderNumber: data.orderNumber,
-                  totalAmount: data.totalAmount,
-                  whatsappUrl: data.whatsappUrl || '',
-                  customerName,
-                  isPaid: true,
-                  paymentMethod: 'RAZORPAY',
-                  paymentRef: paymentResponse.razorpay_payment_id,
-                  items: items.map((i) => ({
-                    productName: i.productName,
-                    quantity: i.quantity,
-                    price: i.price,
-                  })),
-                  deliveryAddress: [street, city, state, postalCode].filter(Boolean).join(', '),
-                });
-              } else {
-                setErrorMessage(verifyData.error || 'Payment verification failed.');
-                setIsSubmitting(false);
-              }
-            } catch (err: any) {
-              setErrorMessage(err.message || 'Payment verification failed.');
-              setIsSubmitting(false);
-            }
-          },
-          modal: {
-            ondismiss: function () {
-              setIsSubmitting(false);
-            },
-          },
-        };
-
-        const rzp = new RazorpayWindow(options);
-        rzp.on('payment.failed', function (resp: any) {
-          setIsSubmitting(false);
-          setErrorMessage(resp.error?.description || 'Payment was declined or failed.');
-        });
-        rzp.open();
+      // 2. Launch Razorpay Popup
+      if (!data.razorpayOrderId) {
+        setIsSubmitting(false);
+        setErrorMessage(
+          data.razorpayError ||
+          'Razorpay payment could not be initialized. Please check your Razorpay environment variables (NEXT_PUBLIC_RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET).'
+        );
         return;
       }
 
-      // 3. WhatsApp payment selection
-      clearCart();
-      setConfirmation({
-        orderId: data.orderId,
-        orderNumber: data.orderNumber,
-        totalAmount: data.totalAmount,
-        whatsappUrl: data.whatsappUrl,
-        customerName,
-        isPaid: false,
-        paymentMethod: 'WHATSAPP',
-        items: items.map((i) => ({
-          productName: i.productName,
-          quantity: i.quantity,
-          price: i.price,
-        })),
-        deliveryAddress: [street, city, state, postalCode].filter(Boolean).join(', '),
+      const isLoaded = await loadRazorpayScript();
+      const RazorpayWindow = (window as any).Razorpay;
+
+      if (!isLoaded || !RazorpayWindow) {
+        setIsSubmitting(false);
+        setErrorMessage('Unable to load Razorpay payment SDK. Please verify your network and try again.');
+        return;
+      }
+
+      const keyId = data.razorpayKeyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_TltSSJaQwEeCME';
+
+      const options = {
+        key: keyId,
+        amount: Math.round(data.totalAmount * 100),
+        currency: 'INR',
+        name: 'THALF Chocolates',
+        description: `Order #${data.orderNumber}`,
+        order_id: data.razorpayOrderId,
+        prefill: {
+          name: customerName,
+          email: customerEmail || undefined,
+          contact: phone,
+        },
+        theme: {
+          color: '#1A0C08',
+        },
+        handler: async function (paymentResponse: any) {
+          try {
+            const verifyRes = await fetch('/api/v1/payments/verify', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                orderId: data.orderId,
+                razorpay_order_id: paymentResponse.razorpay_order_id,
+                razorpay_payment_id: paymentResponse.razorpay_payment_id,
+                razorpay_signature: paymentResponse.razorpay_signature,
+              }),
+            });
+
+            const verifyData = await verifyRes.json();
+
+            if (verifyData.success) {
+              clearCart();
+              setConfirmation({
+                orderId: data.orderId,
+                orderNumber: data.orderNumber,
+                totalAmount: data.totalAmount,
+                whatsappUrl: data.whatsappUrl || '',
+                customerName,
+                isPaid: true,
+                paymentMethod: 'RAZORPAY',
+                paymentRef: paymentResponse.razorpay_payment_id,
+                items: items.map((i) => ({
+                  productName: i.productName,
+                  quantity: i.quantity,
+                  price: i.price,
+                })),
+                deliveryAddress: [street, city, state, postalCode].filter(Boolean).join(', '),
+              });
+            } else {
+              setErrorMessage(verifyData.error || 'Payment verification failed.');
+              setIsSubmitting(false);
+            }
+          } catch (err: any) {
+            setErrorMessage(err.message || 'Payment verification failed.');
+            setIsSubmitting(false);
+          }
+        },
+        modal: {
+          ondismiss: function () {
+            setIsSubmitting(false);
+          },
+        },
+      };
+
+      const rzp = new RazorpayWindow(options);
+      rzp.on('payment.failed', function (resp: any) {
+        setIsSubmitting(false);
+        setErrorMessage(resp.error?.description || 'Payment was declined or failed.');
       });
+      rzp.open();
+      return;
     } catch (err: any) {
       setIsSubmitting(false);
       setErrorMessage(err.message || 'An unexpected error occurred. Please try again.');
@@ -557,29 +536,22 @@ export default function CheckoutPage() {
               </div>
             </div>
 
-            {/* Payment Method Selector */}
+            {/* Payment Method */}
             <div className="bg-[#170B07] border border-[#B88A42]/25 p-6 shadow-xl space-y-4">
               <div className="flex items-center space-x-2 border-b border-[#B88A42]/20 pb-3">
                 <CreditCard className="w-4 h-4 text-[#B88A42]" />
-                <h2 className="text-xs font-bold uppercase tracking-widest text-[#B88A42]">3. Select Payment Method</h2>
+                <h2 className="text-xs font-bold uppercase tracking-widest text-[#B88A42]">3. Payment Method</h2>
               </div>
               <div className="space-y-3">
 
                 {/* Razorpay Online Payment Option */}
-                <label 
-                  onClick={() => setPaymentMethod('RAZORPAY')}
-                  className={`flex items-start justify-between p-4 cursor-pointer border transition-all duration-200 ${
-                    paymentMethod === 'RAZORPAY' 
-                      ? 'border-[#B88A42] bg-[#24130C] ring-1 ring-[#B88A42]/50' 
-                      : 'border-[#B88A42]/20 hover:border-[#B88A42]/50 bg-[#100805]'
-                  }`}
-                >
+                <div className="flex items-start justify-between p-4 border border-[#B88A42] bg-[#24130C] ring-1 ring-[#B88A42]/50">
                   <div className="flex items-start space-x-3">
                     <input
                       type="radio"
                       name="paymentMethod"
-                      checked={paymentMethod === 'RAZORPAY'}
-                      onChange={() => setPaymentMethod('RAZORPAY')}
+                      checked
+                      readOnly
                       className="mt-1 text-[#B88A42] focus:ring-[#B88A42]"
                     />
                     <div>
@@ -598,35 +570,7 @@ export default function CheckoutPage() {
                       </div>
                     </div>
                   </div>
-                </label>
-
-                {/* WhatsApp Assisted Payment Option */}
-                <label 
-                  onClick={() => setPaymentMethod('WHATSAPP')}
-                  className={`flex items-start justify-between p-4 cursor-pointer border transition-all duration-200 ${
-                    paymentMethod === 'WHATSAPP' 
-                      ? 'border-[#B88A42] bg-[#24130C] ring-1 ring-[#B88A42]/50' 
-                      : 'border-[#B88A42]/20 hover:border-[#B88A42]/50 bg-[#100805]'
-                  }`}
-                >
-                  <div className="flex items-start space-x-3">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      checked={paymentMethod === 'WHATSAPP'}
-                      onChange={() => setPaymentMethod('WHATSAPP')}
-                      className="mt-1 text-[#B88A42] focus:ring-[#B88A42]"
-                    />
-                    <div>
-                      <div className="flex items-center space-x-2">
-                        <span className="text-xs font-bold text-[#F4EBDD]">WhatsApp Assisted Order</span>
-                      </div>
-                      <p className="text-[11px] text-[#B9AA99] mt-1">
-                        Place your order now and complete payment confirmation with THALF Concierge via WhatsApp.
-                      </p>
-                    </div>
-                  </div>
-                </label>
+                </div>
 
               </div>
             </div>
@@ -677,15 +621,10 @@ export default function CheckoutPage() {
               >
                 {isSubmitting ? (
                   <><Loader2 className="w-4 h-4 animate-spin mr-2" /><span>Processing Checkout...</span></>
-                ) : paymentMethod === 'RAZORPAY' ? (
+                ) : (
                   <>
                     <ShieldCheck className="w-4 h-4" />
                     <span>Pay Online ₹{totalAmount.toLocaleString('en-IN')}</span>
-                  </>
-                ) : (
-                  <>
-                    <MessageCircle className="w-4 h-4" />
-                    <span>Place Order via WhatsApp</span>
                   </>
                 )}
               </button>
@@ -693,9 +632,7 @@ export default function CheckoutPage() {
               <div className="p-3 bg-[#100805] text-[10px] text-center text-[#B9AA99] leading-relaxed border border-[#B88A42]/20 flex items-center justify-center space-x-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#B88A42] shrink-0" />
                 <span>
-                  {paymentMethod === 'RAZORPAY' 
-                    ? 'Encrypted 256-bit Razorpay Checkout (UPI, Cards, NetBanking, Wallets).' 
-                    : 'Your order details will be created and forwarded to THALF Concierge.'}
+                  Encrypted 256-bit Razorpay Checkout (UPI, Cards, NetBanking, Wallets).
                 </span>
               </div>
 

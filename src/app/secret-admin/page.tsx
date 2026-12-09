@@ -127,6 +127,14 @@ export default function SecretAdminLoginPage() {
           </div>
         )}
 
+        {/* Error Alert */}
+        {error && (
+          <div className="p-3 border border-red-500/50 bg-red-950/40 text-red-200 text-xs flex items-center space-x-2 animate-fadeIn">
+            <ShieldAlert className="w-4 h-4 text-red-400 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
         {/* Login Form */}
         <form className="mt-8 space-y-6" onSubmit={handleAdminLogin}>
           <div className="space-y-4">

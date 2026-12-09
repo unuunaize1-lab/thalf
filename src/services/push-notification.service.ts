@@ -125,9 +125,15 @@ export class PushNotificationService {
 
       const totalFormatted = Number(order.totalAmount || 0).toLocaleString('en-IN');
 
+      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://thalf.store';
+      const logoUrl = `${siteUrl}/logo.png`;
+      const badgeUrl = `${siteUrl}/icon-192.png`;
+
       const payload = JSON.stringify({
         title: '🍫 New THALF Order',
         body: `Order #${order.orderNumber} · ₹${totalFormatted}`,
+        icon: logoUrl,
+        badge: badgeUrl,
         data: {
           orderId: order.id,
           orderNumber: order.orderNumber,
